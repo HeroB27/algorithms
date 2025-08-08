@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scheduling Algorithms Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f9;
+        }
+        h1, h2 {
+            text-align: center;
+            color: #333;
+        }
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        select, input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            font-size: 14px;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .result {
+            margin-top: 20px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .process-inputs {
+            margin-top: 20px;
+        }
+        .process-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .process-row h3 {
+            width: 100%;
+        }
+        /* Mobile-specific styles */
+        @media screen and (max-width: 600px) {
+            .process-row {
+                flex-direction: column;
+            }
+            .process-row label {
+                font-size: 14px;
+            }
+            input[type="number"] {
+                font-size: 16px;
+            }
+            th, td {
+                font-size: 12px;
+                padding: 6px;
+            }
+            table {
+                display: block;
+                overflow-x: auto;
+                white-space: nowrap;
+            }
+            button {
+                padding: 10px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Scheduling Algorithms Calculator</h1>
+        <div class="form-group">
+            <label for="algorithm">Select Scheduling Algorithm:</label>
+            <select id="algorithm" onchange="updateForm()">
+                <option value="fcfs">First Come First Served (FCFS)</option>
+                <option value="sjf">Shortest Job First (SJF)</option>
+                <option value="non-preemptive-priority">Non-Preemptive Priority</option>
+                <option value="preemptive-priority">Preemptive Priority</option>
+                <option value="round-robin">Round Robin (RR)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="num-processes">Number of Processes:</label>
+            <input type="number" id="num-processes" min="1" value="1">
+        </div>
+        <div class="form-group" id="quantum-group" style="display: none;">
+            <label for="quantum">Time Quantum (for Round Robin):</label>
+            <input type="number" id="quantum" min="1" value="4">
+        </div>
+        <button onclick="generateProcessInputs()">Generate Process Inputs</button>
+        <div id="process-inputs" class="process-inputs"></div>
+        <button onclick="calculate()">Calculate</button>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        function updateForm() {
+            const algorithm = document.getElementById('algorithm').value;
+            const quantumGroup = document.getElementById('quantum-group');
+            quantumGroup.style.display = algorithm === 'round-robin' ? 'block' : 'none';
+            document.getElementById('process-inputs').innerHTML = '';
+            document.getElementById('result').innerHTML = '';
+        }
+
+        function generateProcessInputs() {
+            const numProcesses = parseInt(document.getElementById('num-processes').value);
+            const algorithm = document.getElementById('algorithm').value;
+            const processInputs = document.getElementById('process-inputs');
+            processInputs.innerHTML = '';
+
+            for (let i = 1; i <= numProcesses; i++) {
+                const div = document.createElement('div');
+                div.className = 'process-row';
+                div.innerHTML = `
+                    <h3>Process P${i}</h3>
+                    <label>Arrival Time: <input type="number" id="arrival-${i}" min="0" value="0"></label>
+                    <label>Burst Time: <input type="number" id="burst-${i}" min="1" value="1"></label>
+                    ${algorithm.includes('priority') ? `<label>Priority: <input type="number" id="priority-${i}" min="1" value="1"></label>` : ''}
+                `;
+                processInputs.appendChild(div);
+            }
+        }
+
+        function calculate() {
+            const algorithm = document.getElementById('algorithm').value;
+            const numProcesses = parseInt(document.getElementById('num-processes').value);
+            const quantum = parseInt(document.getElementById('quantum').value) || 4;
+            let processes = [];
+
+            for (let i = 1; i <= numProcesses; i++) {
+                const process = {
+                    id: `P${i}`,
+                    arrival: parseInt(document.getElementById(`arrival-${i}`).value),
+                    burst: parseInt(document.getElementById(`burst-${i}`).value),
+                    remaining: parseInt(document.getElementById(`burst-${i}`).value),
+                    priority: algorithm.includes('priority') ? parseInt(document.getElementById(`priority-${i}`).value) : null
+                };
+                processes.push(process);
+            }
+
+            let result = [];
+            if (algorithm === 'fcfs') {
+                result = calculateFCFS(processes);
+            } else if (algorithm === 'sjf') {
+                result = calculateSJF(processes);
+            } else if (algorithm === 'non-preemptive-priority') {
+                result = calculateNonPreemptivePriority(processes);
+            } else if (algorithm === 'preemptive-priority') {
+                result = calculatePreemptivePriority(processes);
+            } else if (algorithm === 'round-robin') {
+                result = calculateRoundRobin(processes, quantum);
+            }
+
+            displayResults(result);
+        }
+
+        function calculateFCFS(processes) {
+            processes.sort((a, b) => a.arrival - b.arrival);
+            let currentTime = 0;
+            let results = [];
+
+            for (let process of processes) {
+                currentTime = Math.max(currentTime, process.arrival);
+                const completion = currentTime + process.burst;
+                const turnaround = completion - process.arrival;
+                const waiting = turnaround - process.burst;
+                results.push({
+                    id: process.id,
+                    arrival: process.arrival,
+                    burst: process.burst,
+                    completion,
+                    turnaround,
+                    waiting,
+                    priority: process.priority
+                });
+                currentTime = completion;
+            }
+            return results;
+        }
+
+        function calculateSJF(processes) {
+            processes.sort((a, b) => a.arrival - b.arrival);
+            let currentTime = 0;
+            let results = [];
+            let readyQueue = [];
+            let completed = [];
+
+            while (completed.length < processes.length) {
+                readyQueue = processes.filter(p => p.arrival <= currentTime && !completed.includes(p.id));
+                if (readyQueue.length === 0) {
+                    currentTime++;
+                    continue;
+                }
+                readyQueue.sort((a, b) => a.burst - b.burst);
+                const process = readyQueue[0];
+                currentTime = Math.max(currentTime, process.arrival);
+                const completion = currentTime + process.burst;
+                const turnaround = completion - process.arrival;
+                const waiting = turnaround - process.burst;
+                results.push({
+                    id: process.id,
+                    arrival: process.arrival,
+                    burst: process.burst,
+                    completion,
+                    turnaround,
+                    waiting,
+                    priority: process.priority
+                });
+                completed.push(process.id);
+                currentTime = completion;
+            }
+            return results;
+        }
+
+        function calculateNonPreemptivePriority(processes) {
+            processes.sort((a, b) => a.arrival - b.arrival);
+            let currentTime = 0;
+            let results = [];
+            let readyQueue = [];
+            let completed = [];
+
+            while (completed.length < processes.length) {
+                readyQueue = processes.filter(p => p.arrival <= currentTime && !completed.includes(p.id));
+                if (readyQueue.length === 0) {
+                    currentTime++;
+                    continue;
+                }
+                readyQueue.sort((a, b) => a.priority - b.priority);
+                const process = readyQueue[0];
+                currentTime = Math.max(currentTime, process.arrival);
+                const completion = currentTime + process.burst;
+                const turnaround = completion - process.arrival;
+                const waiting = turnaround - process.burst;
+                results.push({
+                    id: process.id,
+                    arrival: process.arrival,
+                    burst: process.burst,
+                    completion,
+                    turnaround,
+                    waiting,
+                    priority: process.priority
+                });
+                completed.push(process.id);
+                currentTime = completion;
+            }
+            return results;
+        }
+
+        function calculatePreemptivePriority(processes) {
+            let currentTime = 0;
+            let results = [];
+            let completed = [];
+            let readyQueue = [];
+
+            while (completed.length < processes.length) {
+                readyQueue = processes.filter(p => p.arrival <= currentTime && !completed.includes(p.id));
+                if (readyQueue.length === 0) {
+                    currentTime++;
+                    continue;
+                }
+                readyQueue.sort((a, b) => a.priority - b.priority);
+                const process = readyQueue[0];
+                process.remaining--;
+                if (process.remaining === 0) {
+                    const completion = currentTime + 1;
+                    const turnaround = completion - process.arrival;
+                    const waiting = turnaround - process.burst;
+                    results.push({
+                        id: process.id,
+                        arrival: process.arrival,
+                        burst: process.burst,
+                        completion,
+                        turnaround,
+                        waiting,
+                        priority: process.priority
+                    });
+                    completed.push(process.id);
+                }
+                currentTime++;
+            }
+            return results;
+        }
+
+        function calculateRoundRobin(processes, quantum) {
+            processes.sort((a, b) => a.arrival - b.arrival);
+            let currentTime = 0;
+            let results = [];
+            let readyQueue = [];
+            let completed = [];
+
+            while (completed.length < processes.length) {
+                readyQueue.push(...processes.filter(p => p.arrival <= currentTime && !completed.includes(p.id) && !readyQueue.includes(p)));
+                if (readyQueue.length === 0) {
+                    currentTime++;
+                    continue;
+                }
+                const process = readyQueue.shift();
+                const timeSlice = Math.min(quantum, process.remaining);
+                currentTime += timeSlice;
+                process.remaining -= timeSlice;
+                if (process.remaining === 0) {
+                    const completion = currentTime;
+                    const turnaround = completion - process.arrival;
+                    const waiting = turnaround - process.burst;
+                    results.push({
+                        id: process.id,
+                        arrival: process.arrival,
+                        burst: process.burst,
+                        completion,
+                        turnaround,
+                        waiting,
+                        priority: process.priority
+                    });
+                    completed.push(process.id);
+                } else {
+                    readyQueue.push(process);
+                }
+            }
+            return results;
+        }
+
+        function displayResults(results) {
+            const algorithm = document.getElementById('algorithm').value;
+            const resultDiv = document.getElementById('result');
+            let totalTurnaround = 0;
+            let totalWaiting = 0;
+
+            // Sort results by Process ID (e.g., P1, P2, P3)
+            results.sort((a, b) => a.id.localeCompare(b.id));
+
+            let table = `
+                <table>
+                    <tr>
+                        <th>Process ID</th>
+                        <th>Arrival Time</th>
+                        <th>Burst Time</th>
+                        ${algorithm.includes('priority') ? '<th>Priority</th>' : ''}
+                        <th>Completion Time</th>
+                        <th>Turnaround Time</th>
+                        <th>Waiting Time</th>
+                    </tr>
+            `;
+            for (let process of results) {
+                table += `
+                    <tr>
+                        <td>${process.id}</td>
+                        <td>${process.arrival}</td>
+                        <td>${process.burst}</td>
+                        ${algorithm.includes('priority') ? `<td>${process.priority}</td>` : ''}
+                        <td>${process.completion}</td>
+                        <td>${process.turnaround}</td>
+                        <td>${process.waiting}</td>
+                    </tr>
+                `;
+                totalTurnaround += process.turnaround;
+                totalWaiting += process.waiting;
+            }
+            table += '</table>';
+            const avgTurnaround = (totalTurnaround / results.length).toFixed(2);
+            const avgWaiting = (totalWaiting / results.length).toFixed(2);
+            table += `
+                <div class="result">
+                    <p>Average Turnaround Time: ${avgTurnaround}</p>
+                    <p>Average Waiting Time: ${avgWaiting}</p>
+                </div>
+            `;
+            resultDiv.innerHTML = table;
+        }
+    </script>
+</body>
+</html>
